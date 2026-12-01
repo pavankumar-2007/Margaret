@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Margaret
 
 **Margaret** is a dark-themed Python coding workspace with Voice and Text AI assistance, supporting **Anthropic (Claude)**, **Google Gemini**, and **Ollama (local)**. It is built for both everyday Python practice and controlled Voice vs. Text programming studies.
@@ -78,3 +79,6 @@ python tests/run_tests.py
 ```
 
 Runs 86 automated API and security checks against local mock providers (`tests/mock_providers.py`). Browser UI tests (`tests/test_ui.py`) require `pip install playwright && playwright install chromium`.
+=======
+# Margaret
+>>>>>>> 04623a8bf55833d3cf3231d797ce233f136ed332

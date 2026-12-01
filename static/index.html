@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Margaret — AI Coding Workspace</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e1117'/%3E%3Cpath d='M7 23V9l5 7 4-5 4 5 5-7v14' fill='none' stroke='%23f0b429' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="banner" class="banner hidden">
+  The backend is not running. Double-click <b>start.bat</b> (or run <code>python app.py</code> in the project folder), then reload this page.
+</div>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="brandHomeBtn" class="brand brand-btn" title="Margaret Home">
+      <svg class="brand-logo" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#1c222d" stroke="#f0b429" stroke-width="1.5"/>
+        <path d="M7 22V10l5 6.5 4-4.5 4 4.5 5-6.5v12" fill="none" stroke="#f0b429" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand-name">Margaret</span>
+      <span class="brand-sub">AI coding workspace</span>
+    </button>
+    <nav class="ws-nav" aria-label="Workspace actions">
+      <button id="newWorkspaceBtn" class="ghost-btn" title="New workspace">New</button>
+      <button id="examplesBtn" class="ghost-btn" title="Load an example Python program">Examples</button>
+      <button id="saveWorkspaceBtn" class="ghost-btn" title="Save workspace (Ctrl+S)">Save</button>
+      <button id="downloadBtn" class="ghost-btn" title="Download main.py">Download .py</button>
+    </nav>
+  </div>
+  <div class="controls">
+    <div class="toggle" id="modeToggle" title="Switch between Voice and Text">
+      <button data-mode="voice" class="active">Voice</button>
+      <button data-mode="text">Text</button>
+    </div>
+    <button id="runBtn" class="primary" title="Run Python code (Ctrl+Enter)">&#9654; Run</button>
+    <button id="aiToggleBtn" class="ghost-btn" title="Open Settings &amp; AI drawer">Settings</button>
+    <button id="shortcutsBtn" class="ghost-btn" title="Keyboard shortcuts">Shortcuts</button>
+    <button id="helpBtn" class="ghost-btn" title="Welcome &amp; guide">Help</button>
+    <button id="feedbackBtn" class="ghost-btn" title="Send feedback">Feedback</button>
+    <button id="metricsBtn" class="ghost-btn">Results</button>
+    <button id="sessionBtn" class="ghost-btn">Session</button>
+  </div>
+</header>
+
+<section id="providerBar" class="providerbar" aria-label="AI provider">
+  <div class="pb-group">
+    <span class="pb-label">AI provider</span>
+    <div class="toggle" id="providerToggle" role="radiogroup" aria-label="AI provider">
+      <button data-provider="anthropic" class="active" role="radio">Anthropic (Claude)</button>
+      <button data-provider="ollama" role="radio">Ollama</button>
+      <button data-provider="gemini" role="radio">Google Gemini</button>
+    </div>
+  </div>
+  <label class="pb-field">Model
+    <input id="modelInput" list="modelList" autocomplete="off" spellcheck="false" placeholder="select or type model">
+    <datalist id="modelList"></datalist>
+  </label>
+  <label class="pb-field" id="keyField">API key
+    <span class="key-wrap">
+      <input id="keyInput" type="password" autocomplete="new-password" spellcheck="false" placeholder="paste your API key">
+      <button type="button" id="toggleKeyVis" class="icon-btn" title="Show or hide API key" aria-label="Toggle API key visibility">&#128065;</button>
+    </span>
+  </label>
+  <label class="pb-field hidden" id="urlField">Address
+    <input id="urlInput" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:11434">
+  </label>
+  <label class="pb-check" id="saveEnvRow"><input type="checkbox" id="saveEnv"> remember key in .env</label>
+  <button id="saveCfgBtn" class="primary">Save &amp; test</button>
+  <span id="aiInfo" class="pill">AI: checking...</span>
+  <span id="cfgMsg" class="pb-msg"></span>
+</section>
+
+<div id="taskbar" class="taskbar hidden">
+  <div class="tb-main">
+    <div id="tbInfo" class="tb-info"></div>
+    <div id="tbTitle" class="tb-title"></div>
+    <div id="tbBrief" class="tb-brief"></div>
+  </div>
+  <div class="tb-side">
+    <span id="timer" class="timer">0:00</span>
+    <button id="startTaskBtn" class="primary">Start task</button>
+    <button id="foundBtn" class="hidden" title="Press this the moment you know what the problem is">I found the problem</button>
+    <button id="skipBtn" class="hidden">Skip</button>
+    <button id="nextBtn" class="primary hidden">Next task</button>
+  </div>
+</div>
+
+<div id="mobileTabs" class="mobile-tabs" role="tablist" aria-label="Workspace views">
+  <button class="tab-btn active" data-pane="editor" role="tab">Code</button>
+  <button class="tab-btn" data-pane="output" role="tab">Output</button>
+  <button class="tab-btn" data-pane="chat" role="tab">Margaret AI</button>
+</div>
+
+<main id="workspace">
+  <section class="editor-pane" data-view="editor">
+    <div class="pane-title">
+      <div class="pane-title-left">
+        <span class="file-badge">main.py</span>
+        <span id="dirtyBadge" class="dirty-badge">Saved</span>
+        <span id="cursorInfo" class="muted"></span>
+        <span id="bracketInfo" class="muted"></span>
+      </div>
+      <div class="pane-actions">
+        <button id="undoBtn" class="mini-btn" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="redoBtn" class="mini-btn" title="Redo (Ctrl+Y)">Redo</button>
+        <button id="findBtn" class="mini-btn" title="Find &amp; Replace (Ctrl+F)">Find</button>
+        <button id="fullscreenEditorBtn" class="mini-btn" title="Toggle fullscreen editor">Fullscreen</button>
+        <button id="clearCodeBtn" class="mini-btn" title="Clear editor">Clear</button>
+        <button id="saveCodeBtn" class="mini-btn" title="Save workspace (Ctrl+S)">Save</button>
+        <button id="downloadCodeBtn" class="mini-btn" title="Download main.py">Download</button>
+      </div>
+    </div>
+    <div id="findBar" class="find-bar hidden">
+      <input id="findInput" placeholder="Find..." autocomplete="off" spellcheck="false">
+      <input id="replaceInput" placeholder="Replace..." autocomplete="off" spellcheck="false">
+      <button id="findNextBtn" class="mini-btn">Next</button>
+      <button id="replaceOneBtn" class="mini-btn">Replace</button>
+      <button id="replaceAllBtn" class="mini-btn">All</button>
+      <button id="findCloseBtn" class="mini-btn" title="Close (Esc)">&times;</button>
+    </div>
+    <div class="editor">
+      <pre id="gutter" aria-hidden="true"></pre>
+      <div class="code-stage">
+        <pre id="codeHighlight" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" wrap="off"></textarea>
+      </div>
+    </div>
+    <div class="output-panel" data-view="output">
+      <div class="pane-title">
+        <div class="pane-title-left">
+          <span>Output</span>
+          <span id="execBadge" class="exec-badge">Idle</span>
+          <span id="execTime" class="muted"></span>
+        </div>
+        <div class="pane-actions">
+          <button id="copyOutputBtn" class="mini-btn" title="Copy output">Copy</button>
+          <button id="clearOutputBtn" class="mini-btn" title="Clear output">Clear</button>
+        </div>
+      </div>
+      <div class="output-scroll">
+        <pre id="output" class="output">Run the code to see output here.</pre>
+        <pre id="errorOutput" class="output-err hidden"></pre>
+      </div>
+    </div>
+  </section>
+
+  <div id="resizer" class="resizer" role="separator" aria-orientation="vertical" title="Drag to resize panels"></div>
+
+  <section class="chat-pane" data-view="chat">
+    <div class="pane-title">
+      <div class="pane-title-left">
+        <span>Conversation</span>
+        <span id="status" class="status-pill">idle</span>
+      </div>
+      <div class="pane-actions">
+        <select id="voiceSelect" class="mini-select" title="Speech voice" aria-label="Speech voice"></select>
+        <label class="voice-speed" title="Speech speed">
+          <span id="voiceRateLabel">1.0x</span>
+          <input id="voiceRate" type="range" min="0.8" max="1.5" step="0.05" value="1.05" aria-label="Speech speed">
+        </label>
+        <button id="stopSpeakBtn" class="mini-btn hidden" title="Stop speaking">Stop speaking</button>
+        <button id="stopGenBtn" class="mini-btn hidden" title="Stop generating">Stop</button>
+        <button id="clearChatBtn" class="mini-btn" title="Clear conversation">Clear chat</button>
+      </div>
+    </div>
+    <div id="chat" class="chat">
+      <div id="chatEmpty" class="chat-empty">
+        <div class="empty-title">Ask Margaret about your Python code</div>
+        <p class="empty-sub">Click a starter prompt or use Voice (Alt+M) / Text below.</p>
+        <div class="prompt-chips">
+          <button type="button" class="chip" data-prompt="Explain what this code does step by step.">Explain this code</button>
+          <button type="button" class="chip" data-prompt="Find any bugs or edge cases in my code.">Find bugs in my code</button>
+          <button type="button" class="chip" data-prompt="How can I improve this program?">Improve this program</button>
+          <button type="button" class="chip" data-prompt="Why did my last run fail? Explain the error.">Explain this error</button>
+          <button type="button" class="chip" data-prompt="Write a clean Python helper function for this task.">Write a Python function</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="proposal" class="proposal hidden">
+      <div class="pane-title">Proposed change</div>
+      <pre id="diff" class="diff"></pre>
+      <div class="row">
+        <button id="applyBtn" class="primary">Apply</button>
+        <button id="rejectBtn">Reject</button>
+      </div>
+    </div>
+
+    <div id="voicePreview" class="voice-preview hidden">
+      <span class="vp-dot"></span>
+      <span id="voicePreviewText" class="vp-text">Listening...</span>
+    </div>
+
+    <div class="input-bar">
+      <button id="micBtn" class="mic" title="Click to talk (Alt+M)">&#127908;</button>
+      <input id="textInput" placeholder="Type a question or a command..." autocomplete="off">
+      <button id="sendBtn" class="primary">Send</button>
+    </div>
+    <div class="hint">Voice commands: "go to line 3", "go to function average", "next line", "list the functions", "read this line", "run the code", "why did it fail?", "fix it", then "apply".</div>
+  </section>
+</main>
+
+<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+<!-- Separate Landing View -->
+<section id="landingPage" class="landing hidden" aria-label="Welcome to Margaret">
+  <div class="landing-inner">
+    <div class="landing-badge">
+      <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#1c222d" stroke="#f0b429" stroke-width="1.5"/>
+        <path d="M7 22V10l5 6.5 4-4.5 4 4.5 5-6.5v12" fill="none" stroke="#f0b429" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <h1>Margaret</h1>
+        <p class="muted">Voice &amp; Text AI Coding Workspace for Python</p>
+      </div>
+    </div>
+    <p class="landing-lead">Write Python, run code, inspect tracebacks, and talk or type to an AI programming partner in one focused dark workspace.</p>
+    <div class="landing-grid">
+      <div class="landing-item">
+        <h3>Voice &amp; Text Assistance</h3>
+        <p>Navigate lines, run code by voice, or ask debugging questions with live speech transcripts and Markdown code replies.</p>
+      </div>
+      <div class="landing-item">
+        <h3>Flexible AI Providers</h3>
+        <p>Connect your own Anthropic (Claude), Google Gemini, or local Ollama models with isolated per-session API keys.</p>
+      </div>
+    </div>
+    <div class="landing-actions">
+      <button id="landingStartBtn" class="primary landing-cta">Start Coding</button>
+      <button id="landingStudyBtn">Study Session</button>
+    </div>
+  </div>
+</section>
+
+<!-- Settings Drawer -->
+<aside id="settingsDrawer" class="drawer hidden" aria-label="Workspace settings">
+  <div class="dlg-head">
+    <h3>Settings</h3>
+    <button id="settingsCloseBtn" class="mini-btn">&times;</button>
+  </div>
+  <div class="drawer-section">
+    <h4>Appearance</h4>
+    <label class="pb-field">Theme
+      <select id="themeSelect">
+        <option value="charcoal">Charcoal (Default)</option>
+        <option value="slate">Deep Slate</option>
+        <option value="contrast">High Contrast</option>
+      </select>
+    </label>
+  </div>
+  <div class="drawer-section">
+    <h4>AI Provider</h4>
+    <p class="muted">Use the AI provider bar at the top to switch between Anthropic, Ollama, and Gemini, enter your API key, and test the connection.</p>
+    <button id="toggleProviderBarBtn" class="mini-btn">Show / Hide Provider Bar</button>
+  </div>
+  <div class="drawer-section">
+    <h4>Voice &amp; Speech</h4>
+    <p class="muted">Choose your preferred English voice and playback speed in the Conversation header.</p>
+  </div>
+</aside>
+
+<footer class="site-footer">
+  <span>Margaret 2.0 · Voice &amp; Text AI Coding Workspace</span>
+  <span class="footer-links">
+    <button type="button" id="aboutBtn" class="link-btn">About</button>
+    <button type="button" id="privacyBtn" class="link-btn">Privacy</button>
+    <button type="button" id="termsBtn" class="link-btn">Terms</button>
+  </span>
+</footer>
+
+<!-- Welcome / Onboarding -->
+<dialog id="welcomeDialog">
+  <div class="dlg-head">
+    <h3>Welcome to Margaret 2.0</h3>
+    <span class="pill ok">AI Coding Workspace</span>
+  </div>
+  <p class="muted">Margaret is your voice- and text-enabled Python coding partner. Here is how to get started:</p>
+  <ol class="guide-list">
+    <li><strong>Select an AI provider:</strong> Choose <b>Anthropic (Claude)</b>, <b>Ollama</b> (local), or <b>Google Gemini</b> in the top bar.</li>
+    <li><strong>Configure your API key:</strong> Paste your key and press <b>Save &amp; test</b> (keys are isolated to your session and never exposed).</li>
+    <li><strong>Write or load code:</strong> Edit Python in <code>main.py</code> or load an example from <b>Examples</b>.</li>
+    <li><strong>Run &amp; inspect:</strong> Press <b>Run</b> (<code>Ctrl+Enter</code>) to see output, execution time, and formatted tracebacks.</li>
+    <li><strong>Ask Margaret:</strong> Use the <b>microphone</b> (<code>Alt+M</code>) or type in chat to ask questions, fix bugs, or apply code suggestions.</li>
+  </ol>
+  <label class="pb-check"><input type="checkbox" id="dontShowWelcome"> Don't show this welcome guide automatically</label>
+  <div class="row">
+    <span></span>
+    <button id="welcomeCloseBtn" class="primary">Get started</button>
+  </div>
+</dialog>
+
+<!-- Example Python Programs -->
+<dialog id="examplesDialog">
+  <h3>Example Python Programs</h3>
+  <p class="muted">Choose an example to load into the editor:</p>
+  <div id="examplesList" class="examples-list"></div>
+  <div class="row"><span></span><button id="examplesCloseBtn">Close</button></div>
+</dialog>
+
+<!-- Keyboard Shortcuts -->
+<dialog id="shortcutsDialog">
+  <h3>Keyboard Shortcuts</h3>
+  <table>
+    <tr><th>Shortcut</th><th>Action</th></tr>
+    <tr><td><code>Ctrl + Enter</code></td><td>Run Python code</td></tr>
+    <tr><td><code>Ctrl + S</code></td><td>Save workspace</td></tr>
+    <tr><td><code>Alt + M</code></td><td>Toggle microphone (Voice mode)</td></tr>
+    <tr><td><code>Tab</code> / <code>Shift + Tab</code></td><td>Indent / Unindent selection</td></tr>
+    <tr><td><code>Enter</code> (in provider bar)</td><td>Save &amp; test provider settings</td></tr>
+  </table>
+  <div class="row"><span></span><button id="shortcutsCloseBtn" class="primary">Close</button></div>
+</dialog>
+
+<!-- who is taking part -->
+<dialog id="setupDialog">
+  <h3>Margaret study</h3>
+  <p>Enter the participant ID to start the study. The ID decides which mode comes first (odd numbers start with voice, even numbers with text), so give each person a different number, for example P1, P2, P3.</p>
+  <input id="participantId" placeholder="Participant ID, e.g. P1" autocomplete="off">
+  <div id="setupAi" class="muted"></div>
+  <p class="muted">First time? Choose Practice, set up the AI provider in the bar at the top, then press Session to start the study. The provider is locked while a study session runs so every task uses the same AI.</p>
+  <label class="pb-check" style="margin:6px 0;"><input type="checkbox" id="studyConsent"> I consent to anonymized study timing and interaction logging (no API keys or personal data are recorded).</label>
+  <div id="setupErr" class="err"></div>
+  <div class="row">
+    <button id="startStudyBtn" class="primary">Start study</button>
+    <button id="practiceBtn">Practice (not recorded)</button>
+  </div>
+  <div id="resumeRow" class="row hidden">
+    <span id="resumeText"></span>
+    <button id="resumeBtn">Resume</button>
+  </div>
+</dialog>
+
+<dialog id="roundDialog">
+  <h3 id="roundTitle"></h3>
+  <p id="roundText"></p>
+  <div class="row"><span></span><button id="roundOk" class="primary">Got it</button></div>
+</dialog>
+
+<dialog id="finishDialog">
+  <h3>All tasks finished</h3>
+  <p>Thank you. The last step is a short questionnaire about how the two modes felt.</p>
+  <p><a id="formLink" href="#" target="_blank" rel="noopener">Open the questionnaire</a><span id="noForm" class="hidden">Ask the organiser for the questionnaire link.</span></p>
+  <div class="row"><button id="finishNext" class="primary">Next participant</button><button id="finishClose">Close</button></div>
+</dialog>
+
+<dialog id="metricsDialog">
+  <div class="dlg-head">
+    <h3>Voice vs text study dashboard</h3>
+    <button id="adminLogoutBtn" class="mini-btn hidden">Sign out</button>
+  </div>
+  <div id="adminAuthBox" class="hidden">
+    <p class="muted">Administrator authentication is required to view participant metrics and CSV exports.</p>
+    <div class="row">
+      <input id="adminTokenInput" type="password" placeholder="Enter administrator token" autocomplete="off">
+      <button id="adminLoginBtn" class="primary">Sign in</button>
+    </div>
+    <div id="adminAuthErr" class="err"></div>
+  </div>
+  <div id="metricsContent">
+    <div id="metricsNote" class="muted"></div>
+    <table id="metricsTable"></table>
+    <div id="adminFeedbackBox" class="hidden" style="margin-top:12px;">
+      <h4 style="margin:6px 0;">Recent User Feedback</h4>
+      <div id="adminFeedbackList" class="muted" style="max-height:120px;overflow:auto;"></div>
+    </div>
+  </div>
+  <div class="row">
+    <span id="exportLinks"><a id="csvTasks" href="#" download>Download task results (CSV)</a> &middot; <a id="csvEvents" href="#" download>All events (CSV)</a></span>
+    <button id="closeMetrics">Close</button>
+  </div>
+</dialog>
+
+<dialog id="aboutDialog">
+  <h3>About Margaret 2.0</h3>
+  <p>Margaret is an AI-powered Python coding workspace supporting voice and text interaction with Anthropic (Claude), Ollama, and Google Gemini.</p>
+  <p class="muted">All AI requests use a single shared prompt pipeline so voice and text assistance remain consistent and comparable.</p>
+  <div class="row"><span></span><button id="aboutCloseBtn" class="primary">Close</button></div>
+</dialog>
+
+<dialog id="privacyDialog">
+  <h3>Privacy &amp; Consent</h3>
+  <ul class="guide-list">
+    <li><b>API Keys:</b> Your provider API keys are stored only in an isolated server session in memory/session store and are never exposed in logs, frontend code, or shared with other visitors.</li>
+    <li><b>Code &amp; Chat:</b> Code and prompts you submit are sent only to your selected AI provider.</li>
+    <li><b>Research Study Mode:</b> Participant study logs are only recorded when explicitly running a study session and are restricted to authorized administrators.</li>
+  </ul>
+  <div class="row"><span></span><button id="privacyCloseBtn" class="primary">Close</button></div>
+</dialog>
+
+<dialog id="termsDialog">
+  <h3>Terms of Use</h3>
+  <ul class="guide-list">
+    <li>Use Margaret responsibly for learning, prototyping, and authorized coursework or research.</li>
+    <li>Do not attempt to bypass rate limits, access other users' sessions, or run harmful code.</li>
+    <li>AI responses are provided as-is; always review suggested code before using it in production.</li>
+  </ul>
+  <div class="row"><span></span><button id="termsCloseBtn" class="primary">Close</button></div>
+</dialog>
+
+<dialog id="feedbackDialog">
+  <h3>Send Feedback</h3>
+  <p class="muted">Share a bug report or suggestion (do not include API keys or passwords).</p>
+  <select id="feedbackCategory" style="width:100%;padding:8px;margin-bottom:8px;">
+    <option value="suggestion">Suggestion</option>
+    <option value="bug">Bug report</option>
+    <option value="ui">UI / Voice</option>
+  </select>
+  <textarea id="feedbackText" rows="4" style="width:100%;padding:8px;" placeholder="Describe what happened or what could be better..."></textarea>
+  <div class="row">
+    <button id="feedbackCancelBtn">Cancel</button>
+    <button id="feedbackSubmitBtn" class="primary">Submit</button>
+  </div>
+</dialog>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
